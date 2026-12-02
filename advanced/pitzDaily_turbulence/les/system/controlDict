@@ -1,0 +1,80 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+  Caso pitzDaily (LES) - Tópicos Selectos de CFD, turbulencia (partes 1 a 4)
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    object      controlDict;
+}
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
+
+application     pisoFoam;       // PISO; con pimpleFoam se usa el bloque PIMPLE de fvSolution
+
+startFrom       latestTime;
+startTime       0;
+stopAt          endTime;
+endTime         0.15;           // 0.15 s ~ 5 pasos del flujo por el dominio (0.31 m a 10 m/s)
+deltaT          1e-05;          // revise Co máx. en log.pisoFoam (debe ser < 1 con PISO)
+
+writeControl    runTime;
+writeInterval   0.01;
+purgeWrite      0;
+writeFormat     ascii;
+writePrecision  6;
+writeCompression off;
+timeFormat      general;
+timePrecision   6;
+runTimeModifiable true;
+
+// Tiempo a partir del cual se acumulan promedios (estado estadísticamente
+// estacionario; [C], Sec. 8.9.2).  0.05 s ~ 1.6 pasos del flujo.
+tPromedio       0.05;
+
+functions
+{
+    // --- Sondas: series de tiempo para la PDF y el espectro (partes 1 y 4) ---
+    sondas
+    {
+        type            probes;
+        libs            (sampling);
+        writeControl    timeStep;
+        writeInterval   1;            // f_s = 1/deltaT = 100 kHz
+        fields          (U p k);
+        probeLocations
+        (
+            (0.010  0.000  0)   // S1 capa de corte, cerca del escalón
+            (0.025 -0.002  0)   // S2 capa de corte
+            (0.050 -0.005  0)   // S3 capa de corte desarrollada
+            (0.100 -0.010  0)   // S4 zona de reattachment
+            (0.050  0.015  0)   // S5 corriente "libre" sobre la capa de corte
+            (0.050 -0.020  0)   // S6 burbuja de recirculación, cerca de la pared
+        );
+    }
+
+    // --- Promedios: U medio, tensor de Reynolds resuelto y k_sgs medio ---
+    promedios
+    {
+        type            fieldAverage;
+        libs            (fieldFunctionObjects);
+        timeStart       $tPromedio;
+        writeControl    writeTime;
+        fields
+        (
+            U   { mean on; prime2Mean on; base time; }   // UMean, UPrime2Mean
+            p   { mean on; prime2Mean on; base time; }
+            k   { mean on; prime2Mean off; base time; }  // kMean = <k_sgs>
+        );
+    }
+
+    // --- Courant máximo en cada paso (estabilidad de PISO) ---
+    courant
+    {
+        type            CourantNo;
+        libs            (fieldFunctionObjects);
+        writeControl    writeTime;
+    }
+}
+
+// ************************************************************************* //

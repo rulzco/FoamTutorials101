@@ -1,0 +1,8 @@
+// Condiciones de entrada generadas por scripts/like.py (algoritmo LIKE)
+//   L = 0.00254 m (dada),  I = 0.05,  U = 10 m/s
+//   k = 1.5 (U I)^2,  epsilon = Cmu^0.75 k^1.5 / L,  omega = epsilon/(Cmu k)
+//   nut/nu = 85.2
+Uinlet          uniform (10 0 0);
+kInlet          uniform 0.375;
+epsilonInlet    uniform 14.8558;
+omegaInlet      uniform 440.171;

@@ -1,0 +1,36 @@
+#!/bin/sh
+# Paso 2: LES (pisoFoam, dynamicKEqn) iniciada desde el RANS
+#   ./Allrun.les          -> malla 2D (12 225 celdas, ~15 min en 1 núcleo)
+#   ./Allrun.les 3D 8     -> malla 3D periódica en z (244 500 celdas) en 8 núcleos
+#   ./Allrun.les RANS     -> usa la malla del RANS (p. ej. la refinada con Allrun.refinar)
+modo=${1:-2D}
+np=${2:-1}
+cd "${0%/*}/les" || exit 1
+if [ "$modo" = "3D" ]; then
+    blockMesh -dict system/blockMeshDict.3D > log.blockMesh 2>&1
+    mapeo="-mapMethod mapNearest"   # RANS 2D -> malla 3D: usa system/mapFieldsDict
+elif [ "$modo" = "RANS" ]; then
+    rm -rf constant/polyMesh; cp -r ../rans/constant/polyMesh constant/
+    rm -rf constant/polyMesh/sets
+    mapeo="-consistent"
+else
+    blockMesh                   > log.blockMesh 2>&1
+    mapeo="-consistent"             # misma malla que el RANS
+fi
+checkMesh > log.checkMesh 2>&1
+# 0.orig guarda las condiciones originales; si ya existe (segunda corrida), se restaura 0
+if [ -d 0.orig ]; then rm -rf 0; cp -r 0.orig 0; else cp -r 0 0.orig; fi
+# Condición inicial: U y p del RANS (mapFields copia todos los campos comunes)
+tR=$(foamListTimes -case ../rans -latestTime | tail -1)
+mapFields ../rans -sourceTime "$tR" $mapeo > log.mapFields 2>&1 \
+  || echo "mapFields falló: la LES arrancará desde U = 0 (ver log.mapFields)"
+cp 0.orig/k 0.orig/nut 0/       # k_sgs y nut del LES NO vienen del RANS
+if [ "$np" -gt 1 ]; then
+    foamDictionary -entry numberOfSubdomains -set "$np" system/decomposeParDict > /dev/null
+    decomposePar > log.decomposePar 2>&1
+    mpirun -np "$np" pisoFoam -parallel > log.pisoFoam 2>&1
+    reconstructPar > log.reconstructPar 2>&1
+else
+    pisoFoam > log.pisoFoam 2>&1
+fi
+tail -3 log.pisoFoam

@@ -1,0 +1,10 @@
+#!/bin/sh
+# Paso 1: RANS (simpleFoam, k-epsilon) + evaluación a priori de la malla para LES
+cd "${0%/*}/rans" || exit 1
+# Paso LIKE: condiciones de entrada k, epsilon, omega (escribe 0/include/condicionesEntrada)
+python3 ../scripts/like.py --U 10 --I 0.05 --L 2.54e-3 --escribir 0/include/condicionesEntrada
+blockMesh             > log.blockMesh 2>&1
+checkMesh             > log.checkMesh 2>&1
+simpleFoam            > log.simpleFoam 2>&1
+grep -E "converged|^End" log.simpleFoam
+cd ../scripts && python3 a_priori.py ../rans 5

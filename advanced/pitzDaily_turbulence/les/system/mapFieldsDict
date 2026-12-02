@@ -1,0 +1,19 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    object      mapFieldsDict;
+}
+// Sólo se usa al mapear el RANS 2D sobre la malla 3D (Allrun.les 3D, sin -consistent)
+patchMap
+(
+    inlet     inlet
+    outlet    outlet
+    upperWall upperWall
+    lowerWall lowerWall
+);
+cuttingPatches ( );
+// ************************************************************************* //

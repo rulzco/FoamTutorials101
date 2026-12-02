@@ -1,0 +1,9 @@
+#!/bin/sh
+# Deja el caso como se entregó (borra mallas, resultados y figuras)
+cd "${0%/*}" || exit 1
+( cd rans && rm -rf [1-9]* processor* postProcessing log.* constant/polyMesh )
+sed -i 's/nNonOrthogonalCorrectors[ ]*1;/nNonOrthogonalCorrectors 0;/' rans/system/fvSolution
+( cd les && rm -rf [1-9]* 0.[0-9]* processor* postProcessing log.* constant/polyMesh \
+         && if [ -d 0.orig ]; then rm -rf 0 && mv 0.orig 0; fi )
+rm -f scripts/*.png
+rm -rf scripts/__pycache__

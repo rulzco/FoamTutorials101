@@ -1,0 +1,27 @@
+FoamFile { version 2.0; format ascii; class dictionary; object topoSetDict; }
+actions
+(
+    {
+        name    refinar;
+        type    cellSet;
+        action  new;
+        source  fieldToCell;
+        field   fLES;      // escrito por scripts/a_priori.py
+        min     0;
+        max     8;         // criterio f = l0/Delta >= 5
+    }
+);
+
+// actions
+// (
+//     {
+//         name    myCellSet;
+//         type    cellSet;
+//         action  new;
+//         source  boxToCell;
+//         sourceInfo
+//         {
+//             box (-1 -1 -1) (1 1 1);
+//         }
+//     }
+// );

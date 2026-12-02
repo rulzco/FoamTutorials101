@@ -1,0 +1,15 @@
+#!/bin/sh
+# Paso 1b (opcional): refinar la malla del RANS donde f = l0/Delta < 5 y repetir el RANS
+#   Requiere haber corrido ./Allrun.rans (que escribe el campo fLES).
+#   Cada llamada divide en 4 (2D) las celdas marcadas; se puede repetir.
+cd "${0%/*}/rans" || exit 1
+topoSet -latestTime                         > log.topoSet 2>&1    # cellSet refinar = celdas con fLES < 5 (fLES está en el último tiempo)
+grep "cellSet refinar now size" log.topoSet
+refineMesh -overwrite -dict system/refineMeshDict > log.refineMesh 2>&1
+foamListTimes -rm -noZero                   > /dev/null 2>&1      # los resultados viejos ya no corresponden a la malla
+foamDictionary -entry SIMPLE/nNonOrthogonalCorrectors -set 1 system/fvSolution > /dev/null  # nodos colgantes
+checkMesh                                   > log.checkMesh 2>&1
+grep -E "cells:|Mesh OK|non-orthogonality" log.checkMesh
+simpleFoam                                  > log.simpleFoam 2>&1
+grep -E "converged|^End" log.simpleFoam
+cd ../scripts && python3 a_priori.py ../rans 5
