@@ -43,9 +43,10 @@ t0 = fio.read_control_entry(case, 'tPromedio', 0.0)
 C1 = 0.49                                   # constante de Kolmogorov 1D (= 18/55 x 1.5)
 
 # ---- pasos 1 y 2: serie, muestreo y fluctuación ----
-t, U, pos = fio.read_probes(case, 'sondas', 'U')
+t, U, ppos = fio.read_probe(case, 'U', isonda)       # S1..S6 en 'sondas'; S7, S8 en 'sondas2'
+pos = [None] * (isonda - 1) + [ppos]                 # compatibilidad con pos[isonda-1]
 m = t >= t0
-t, U = t[m], U[m, isonda - 1, :]
+t, U = t[m], U[m, :]
 u = U[:, 'xyz'.index(comp)]
 dt = np.median(np.diff(t)); fs = 1.0 / dt
 up = u - u.mean()
@@ -79,6 +80,9 @@ if n % 2 == 0:
     Ef[-1] /= 2                                       # p = 0 y p = n/2 no se duplican
 f = np.fft.rfftfreq(n, dt)
 df = f[1]
+if nseg < 20:
+    print(f'  AVISO: solo {nseg} segmentos: espectro ruidoso y pendiente poco fiable.  Alargue el cálculo'
+          f' (endTime) o use segmentos más cortos (6.º argumento); df crecerá.')
 print(f'  segmentos: {nseg} de {n} puntos ({n*dt*1e3:.1f} ms), df = {df:.2f} Hz, '
       f'error por punto ~ 1/sqrt({nseg}) = {100/np.sqrt(nseg):.0f} %')
 
@@ -87,9 +91,9 @@ kap = 2 * np.pi * f / max(Uc, 1e-12)
 E11 = Uc / (2 * np.pi) * Ef
 
 # ---- paso 7: Parseval ----
-print(f'  Parseval: integral E_f df = {np.trapz(Ef, f):.5f}  vs varianza {var:.5f} '
-      f'({100*(np.trapz(Ef, f)/var-1):+.1f} %)')
-if np.trapz(Ef, f) < 0.95 * var:
+print(f'  Parseval: integral E_f df = {np.trapezoid(Ef, f):.5f}  vs varianza {var:.5f} '
+      f'({100*(np.trapezoid(Ef, f)/var-1):+.1f} %)')
+if np.trapezoid(Ef, f) < 0.95 * var:
     print(f'    el faltante es energía a f < df = {df:.1f} Hz (escalas mayores que un segmento):'
           ' segmentos más largos lo reducen, a costa de menos segmentos y más ruido.')
 try:                                                  # comprobación independiente con scipy
@@ -121,6 +125,12 @@ try:
     kc = np.pi / Delta
     print(f'  Delta en la sonda = {Delta*1e3:.3f} mm -> kappa_c = pi/Delta = {kc:.0f} rad/m '
           f'(f_c = kappa_c U_c/2pi = {kc*Uc/(2*np.pi):.0f} Hz)')
+    f_ef = Uc / (6 * Delta)
+    print(f'  intervalo efectivo de la LES (lambda >= 6 Delta): f <= U_c/(6 Delta) = {f_ef:.0f} Hz;'
+          f' el -5/3 solo puede esperarse por debajo de esa frecuencia')
+    if fmax and fmax > f_ef:
+        print(f'  AVISO: la ventana de ajuste llega a {fmax:g} Hz > {f_ef:.0f} Hz: incluye la zona'
+              f' disipativa de la malla y dará una pendiente más empinada que -5/3.')
 except Exception as e:
     print('  (no se pudo leer la malla para kappa_c:', e, ')')
 

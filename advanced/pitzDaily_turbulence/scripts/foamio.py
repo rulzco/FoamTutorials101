@@ -158,6 +158,33 @@ def read_probes(case, func, field):
     return T, D[iu], pos
 
 
+def probe_sets(case):
+    """Objetos de sondas del caso, en orden: 'sondas' (S1..S6) y, si existe, 'sondas2' (S7, S8...)."""
+    return [f for f in ('sondas', 'sondas2')
+            if os.path.isdir(os.path.join(case, 'postProcessing', f))]
+
+
+def all_probe_positions(case, field='U'):
+    """Posiciones de todas las sondas (S1, S2, ...) concatenando los objetos disponibles."""
+    P = []
+    for f in probe_sets(case):
+        P.extend(read_probes(case, f, field)[2].tolist())
+    return np.array(P)
+
+
+def read_probe(case, field, isonda):
+    """Serie de la sonda S<isonda> (base 1), sin importar en qué objeto está.
+    Devuelve (t, datos (Nt,) o (Nt,3), posición (3,)).  S1..S6 viven en 'sondas';
+    S7 y siguientes en 'sondas2' (se añadieron al ampliar la práctica)."""
+    k = isonda - 1
+    for f in probe_sets(case):
+        t, D, pos = read_probes(case, f, field)
+        if k < D.shape[1]:
+            return t, D[:, k], pos[k]
+        k -= D.shape[1]
+    raise ValueError(f'La sonda S{isonda} no existe en postProcessing/ (ver controlDict)')
+
+
 def read_control_entry(case, key, default=None):
     """Lee un valor numérico simple de system/controlDict (p. ej. tPromedio, deltaT)."""
     txt = _strip_comments(open(os.path.join(case, 'system/controlDict')).read())

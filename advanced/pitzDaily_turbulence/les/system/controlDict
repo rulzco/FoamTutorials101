@@ -15,7 +15,9 @@ application     pisoFoam;       // PISO; con pimpleFoam se usa el bloque PIMPLE 
 startFrom       latestTime;
 startTime       0;
 stopAt          endTime;
-endTime         0.15;           // 0.15 s ~ 5 pasos del flujo por el dominio (0.31 m a 10 m/s)
+endTime         0.15;           // ETAPA 1 (primera pasada, deliberadamente corta): 0.15 s ~ 5 pasos del flujo
+                                // por el dominio (0.31 m a 10 m/s).  La guía (Paso D) muestra por qué NO basta
+                                // para PDF y espectros.  ETAPA 2: endTime 0.40, tPromedio 0.10, startFrom latestTime.
 deltaT          1e-05;          // revise Co máx. en log.pisoFoam (debe ser < 1 con PISO)
 
 writeControl    runTime;
@@ -30,7 +32,7 @@ runTimeModifiable true;
 
 // Tiempo a partir del cual se acumulan promedios (estado estadísticamente
 // estacionario; [C], Sec. 8.9.2).  0.05 s ~ 1.6 pasos del flujo.
-tPromedio       0.05;
+tPromedio       0.05;           // ETAPA 1: promediar desde 0.05 s (ETAPA 2: 0.10 s, >= 3 pasos del flujo de transitorio)
 
 functions
 {
@@ -52,6 +54,25 @@ functions
             (0.050 -0.020  0)   // S6 burbuja de recirculación, cerca de la pared
         );
     }
+
+    // ETAPA 2 (descomente el bloque completo al extender la corrida): sondas aguas abajo.
+    // Las S2-S3 caen en la zona de
+    // recirculación, donde Taylor no vale y k_res/(k_res+k_sgs) < 0.8.  S7 y S8 están en la
+    // capa de corte ya desarrollada y tras el reattachment, con flujo medio más intenso.
+    // Los scripts las leen como S7 y S8 (foamio.read_probe).
+    // sondas2
+    // {
+    //     type            probes;
+    //     libs            (sampling);
+    //     writeControl    timeStep;
+    //     writeInterval   1;
+    //     fields          (U p k);
+    //     probeLocations
+    //     (
+    //         (0.150 -0.010  0)   // S7 aguas abajo, tras el reattachment
+    //         (0.185 -0.012  0)   // S8 aguas abajo, antes de la salida (x < 0.206 m; evita la zona influida por la condición de salida)
+    //     );
+    // }
 
     // --- Promedios: U medio, tensor de Reynolds resuelto y k_sgs medio ---
     promedios

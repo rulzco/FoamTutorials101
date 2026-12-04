@@ -76,7 +76,7 @@ if errata:
 
 # valores en las sondas de controlDict
 try:
-    _, _, pos = fio.read_probes(case, 'sondas', 'U')
+    pos = fio.all_probe_positions(case, 'U')
     print('Sondas:   x (mm)   y (mm)    k_res     k_sgs   fracción')
     for i, p in enumerate(pos):
         c = fio.nearest_cell(mesh, p)
