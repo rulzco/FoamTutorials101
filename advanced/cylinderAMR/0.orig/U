@@ -1,9 +1,9 @@
 /*--------------------------------*- C++ -*----------------------------------*\
-| =========                 |                                                 |
-| \\      /  F ield         | OpenFOAM: The Open Source CFD Toolbox           |
-|  \\    /   O peration     | Version:  v2212                                 |
-|   \\  /    A nd           | Website:  www.openfoam.com                      |
-|    \\/     M anipulation  |                                                 |
+  =========                 |
+  \\      /  F ield         | OpenFOAM: The Open Source CFD Toolbox
+   \\    /   O peration     | Website:  https://openfoam.org
+    \\  /    A nd           | Version:  8
+     \\/     M anipulation  |
 \*---------------------------------------------------------------------------*/
 FoamFile
 {
@@ -16,32 +16,38 @@ FoamFile
 
 dimensions      [0 1 -1 0 0 0 0];
 
-internalField   uniform (1e-3 0 0);
+internalField   uniform (2 0 0);
 
 boundaryField
 {
     inlet
     {
-        type            fixedValue;
-        value           uniform (1 0 0);
+        // Perturbación breve: durante los primeros 0.15 s la corriente entra con una
+        // componente transversal Uz = 0.2 m/s (inclinación de ~6 grados) y luego vuelve a ser
+        // uniforme (2 0 0).  Rompe la simetría y adelanta el inicio del desprendimiento de
+        // vórtices, que de otro modo tardaría varios segundos en crecer desde el ruido numérico.
+        type            uniformFixedValue;
+        uniformValue    table
+        (
+            (0     (2 0 0.2))
+            (0.15  (2 0 0.2))
+            (0.20  (2 0 0))
+        );
     }
     outlet
     {
-        type            zeroGradient;
+        type            inletOutlet;
+        inletValue      uniform (0 0 0);
+        value           uniform (0 0 0);
     }
-    "cylinder.*"
+    cylinder
     {
         type            noSlip;
     }
-    "top|bottom"
+    "(sides|top|bottom)"
     {
         type            slip;
     }
-    "front|back"
-    {
-        type            empty;
-    }
 }
-
 
 // ************************************************************************* //

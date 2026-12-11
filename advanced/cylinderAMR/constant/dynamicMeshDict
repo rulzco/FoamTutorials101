@@ -1,7 +1,7 @@
 /*--------------------------------*- C++ -*----------------------------------*\
 | =========                 |                                                 |
 | \\      /  F ield         | OpenFOAM: The Open Source CFD Toolbox           |
-|  \\    /   O peration     | Version:  v2212                                 |
+|  \\    /   O peration     | Version:  v2412                                 |
 |   \\  /    A nd           | Website:  www.openfoam.com                      |
 |    \\/     M anipulation  |                                                 |
 \*---------------------------------------------------------------------------*/
@@ -10,40 +10,29 @@ FoamFile
     version     2.0;
     format      ascii;
     class       dictionary;
-    location    "constant";
     object      dynamicMeshDict;
 }
 // * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
 
 dynamicFvMesh   dynamicRefineFvMesh;
 
+// Refinamiento adaptativo hexaédrico (hexRef8): cada celda marcada se divide en 8
+// (en este caso pseudo-2D, en 4 + 4 por tener solo 2 capas en y).
 dynamicRefineFvMeshCoeffs
 {
-    // How often to refine
-    refineInterval  80;
+    refineInterval  2;              // cada cuántos pasos de tiempo se adapta la malla
 
-    // Field to be refinement on
-    field           velocityGradientMag;
-
-    // Refine field inbetween lower..upper
-    lowerRefineLevel 30;
+    field           magGradU;       // campo creado por la function object "magGradU"
+    lowerRefineLevel 30;            // se refina si  lower < magGradU < upper   [1/s]
     upperRefineLevel 1e6;
+    unrefineLevel   10;             // se des-refina si  magGradU < unrefineLevel
+                                    // (la banda 10..30 evita refinar y des-refinar a cada paso)
 
-    // If value < unrefineLevel unrefine
-    unrefineLevel   10;
+    nBufferLayers   1;              // capas de celdas "buffer" alrededor de lo marcado
+    maxRefinement   2;              // niveles adicionales sobre la malla inicial
+    maxCells        400000;         // tope de celdas (si se alcanza, deja de refinar)
 
-    // Have slower than 2:1 refinement
-    nBufferLayers   1;
-
-    // Refine cells only up to maxRefinement levels
-    maxRefinement   2;
-
-    // Stop refinement if maxCells reached
-    maxCells        4000000;
-
-    // Flux field and corresponding velocity field. Fluxes on changed
-    // faces get recalculated by interpolating the velocity. Use 'none'
-    // on surfaceScalarFields that do not need to be reinterpolated.
+    // Flujos que se re-interpolan en las caras nuevas; "none" = se recalculan
     correctFluxes
     (
         (phi none)
@@ -52,7 +41,7 @@ dynamicRefineFvMeshCoeffs
         (ghf none)
     );
 
-    // Write the refinement level as a volScalarField
-    dumpLevel       true;
+    dumpLevel       true;           // escribe el campo "refinementLevel" para visualizar
 }
 
+// ************************************************************************* //

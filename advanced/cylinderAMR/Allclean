@@ -1,6 +1,9 @@
 #!/bin/sh
-cd "${0%/*}" || exit                                # Run from this directory
-. ${WM_PROJECT_DIR:?}/bin/tools/CleanFunctions      # Tutorial clean functions
-#------------------------------------------------------------------------------
+# Limpia el caso: borra malla, resultados, logs y gráficas.
+cd "${0%/*}" || exit 1
+. ${WM_PROJECT_DIR:?"Cargue OpenFOAM primero (source .../etc/bashrc)"}/bin/tools/CleanFunctions
 
-cleanCase0
+cleanCase0                       # borra los directorios de tiempo (y 0, si existe 0.orig)
+rm -rf constant/polyMesh constant/extendedFeatureEdgeMesh
+rm -rf processor* postProcessing results log.* *.foam
+rm -f  constant/triSurface/*.eMesh

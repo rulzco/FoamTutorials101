@@ -1,17 +1,44 @@
 #!/bin/sh
-cd "${0%/*}" || exit                                # Run from this directory
-. ${WM_PROJECT_DIR:?}/bin/tools/CleanFunctions      # Tutorial clean functions
-. ${WM_PROJECT_DIR:?}/bin/tools/RunFunctions        # Tutorial run functions
+# Flujo alrededor de un cilindro con refinamiento adaptativo (AMR).
+#
+#   ./Allrun                 corrida en serie
+#   ./Allrun -parallel N     corrida en paralelo con N procesos (p. ej. -parallel 4)
+#
+# Pasos: malla base (blockMesh) -> malla alrededor del cilindro (snappyHexMesh)
+# -> renumerar -> campos iniciales -> pimpleFoam con AMR -> gráficas.
+cd "${0%/*}" || exit 1
+. ${WM_PROJECT_DIR:?"Cargue OpenFOAM primero (source .../etc/bashrc)"}/bin/tools/RunFunctions
 
-cleanAuxiliary
-cleanTimeDirectories
-cleanPostProcessing
+NP=1
+if [ "$1" = "-parallel" ]; then NP=${2:-4}; fi
 
-restore0Dir
-# rm log*
-# rm -rf postProcessing
-# cp -a 0.org/. 0/
+# --- 1. Malla ---------------------------------------------------------------
+runApplication blockMesh
+runApplication snappyHexMesh -overwrite       # deja cellLevel/pointLevel que necesita el AMR
+runApplication renumberMesh -overwrite
+runApplication checkMesh
 
-runApplication pisoFoam
+# --- 2. Campos iniciales ----------------------------------------------------
+rm -rf 0 && cp -r 0.orig 0
+touch case.foam                                # para abrir en ParaView
 
-touch case.foam
+# --- 3. Solución ------------------------------------------------------------
+if [ "$NP" -gt 1 ]; then
+    foamDictionary -entry numberOfSubdomains -set $NP system/decomposeParDict >/dev/null
+    runApplication decomposePar -force
+    runParallel $(getApplication)               # -> log.pimpleFoam
+    runApplication reconstructPar -latestTime   # (opcional) reconstruye el último instante
+else
+    runApplication $(getApplication)            # -> log.pimpleFoam
+fi
+
+# --- 4. Gráficas (residuales, fuerzas, evolución de celdas) ------------------
+if command -v python3 >/dev/null 2>&1; then
+    python3 scripts/plot_residuales.py .
+    python3 scripts/plot_fuerzas.py .
+    python3 scripts/plot_amr.py .
+else
+    echo "python3 no encontrado: omita las gráficas o instale python3 + numpy + matplotlib"
+fi
+
+echo "Listo.  Resultados en results/ ; para visualizar:  paraFoam  (o abrir case.foam)"

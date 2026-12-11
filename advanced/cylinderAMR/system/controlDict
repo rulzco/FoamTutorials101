@@ -1,7 +1,7 @@
 /*--------------------------------*- C++ -*----------------------------------*\
 | =========                 |                                                 |
 | \\      /  F ield         | OpenFOAM: The Open Source CFD Toolbox           |
-|  \\    /   O peration     | Version:  v2212                                 |
+|  \\    /   O peration     | Version:  v2412                                 |
 |   \\  /    A nd           | Website:  www.openfoam.com                      |
 |    \\/     M anipulation  |                                                 |
 \*---------------------------------------------------------------------------*/
@@ -14,117 +14,117 @@ FoamFile
 }
 // * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
 
-application     pisoFoam;
+// Flujo alrededor de un cilindro, Re = U D / nu = 2*0.1/9.09e-4 ~ 220 (calle de vórtices
+// de von Karman).  Refinamiento adaptativo (AMR) con function objects estándar.
+
+application     pimpleFoam;
 
 startFrom       latestTime;
-
 startTime       0;
-
 stopAt          endTime;
+endTime         3;            // ~ 11 periodos de desprendimiento (St ~ 0.19 -> T ~ 0.26 s)
 
-endTime         250;
-
-deltaT          0.025;
-
-writeControl    adjustableRunTime;
-
-writeInterval   2;
-
-purgeWrite      0;
-
-writeFormat     ascii;
-
-writePrecision  6;
-
-writeCompression off;
-
-timeFormat      general;
-
-timePrecision   6;
-
-runTimeModifiable true;
-
-adjustTimeStep  no;
-
+deltaT          1e-4;
+adjustTimeStep  yes;
 maxCo           0.9;
-maxAlphaCo      0.9;
-
 maxDeltaT       1;
 
+writeControl    adjustableRunTime;
+writeInterval   0.05;
+purgeWrite      0;
+writeFormat     binary;
+writePrecision  8;
+timeFormat      general;
+timePrecision   8;
+
+runTimeModifiable yes;
+
+// Parámetros del cilindro (los usan las functions de abajo)
+D       0.1;                  // diámetro [m]
+Uinf    2;                    // velocidad de la corriente libre [m/s]
+span    0.04;                 // espesor del dominio en y [m] (2 celdas, caso pseudo-2D)
+Aref    0.004;                // área de referencia = D*span [m2]
 
 functions
 {
-    #includeFunc  yPlus	
-    // #includeFunc  wallShearStress
-    // #includeFunc  vorticity
-    #includeFunc  "FO_forces"
-
-    forceCoeffs
+    // ------------------------------------------------------------------
+    // 1. CAMPO PARA EL AMR:  |grad U|  (1/s)
+    //    Dos function objects estándar encadenadas, sin código C++ propio
+    //    (sustituyen al antiguo "coded"):
+    //       gradU    : calcula el tensor grad(U)
+    //       magGradU : calcula su magnitud
+    //    Los campos resultantes quedan en el registro del mesh, donde
+    //    dynamicRefineFvMesh busca "magGradU" por nombre.  Se ejecutan en
+    //    el orden en que aparecen aquí, al inicio y en cada paso de tiempo.
+    // ------------------------------------------------------------------
+    gradU
     {
-        type                forceCoeffs;
-        libs  ( "libforces.so" );
-        writeControl       timeStep;
-        writeInterval      1;
-    
-        patches             ( "cylinder" );
-        pName               p;
-        UName               U;
-        rho                 rhoInf;
-
-        log                 true;
-        
-        liftDir             (0 1 0);
-        dragDir             (1 0 0);
-        CofR                (0 0 0);
-        pitchAxis           (0 0 1);
-        
-        magUInf             1;
-        rhoInf              1;
-        lRef                1;
-        Aref                2;
-    }
-
-
-    grad1
-    {
-        // Mandatory entries (unmodifiable)
         type            grad;
         libs            (fieldFunctionObjects);
-
-        // Mandatory (inherited) entries (runtime modifiable)
         field           U;
-
-        // Optional (inherited) entries
         result          gradU;
-        region          region0;
-        enabled         true;
-        log             false;
         executeControl  timeStep;
-        executeInterval 40;
-        writeControl    timeStep;
-        writeInterval   80;
+        executeInterval 1;
+        writeControl    none;           // no se escribe a disco
     }
 
-    mag1
+    magGradU
     {
-        // Mandatory entries (unmodifiable)
         type            mag;
         libs            (fieldFunctionObjects);
-
-        // Mandatory (inherited) entries (runtime modifiable)
         field           gradU;
-
-        // Optional (inherited) entries
-        result          velocityGradientMag;
-        region          region0;
-        enabled         true;
-        log             false;
+        result          magGradU;
         executeControl  timeStep;
-        executeInterval 40;
+        executeInterval 1;
+        writeControl    writeTime;      // se escribe junto con cada instante de resultados
+    }
+
+    // ------------------------------------------------------------------
+    // 2. Fuerzas aerodinámicas sobre el cilindro
+    // ------------------------------------------------------------------
+    forceCoeffs
+    {
+        type            forceCoeffs;
+        libs            (forces);
         writeControl    timeStep;
-        writeInterval   80;
+        writeInterval   1;
+        patches         (cylinder);
+        rho             rhoInf;         // p es cinemática (p/rho): se multiplica por rhoInf
+        rhoInf          1;
+        CofR            (0 0 0);
+        liftDir         (0 0 1);        // z: perpendicular a la corriente y al eje del cilindro (y)
+        dragDir         (1 0 0);
+        pitchAxis       (0 1 0);
+        magUInf         $Uinf;
+        lRef            $D;
+        Aref            $Aref;
+    }
+
+    // ------------------------------------------------------------------
+    // 3. Residuales de los solvers (un archivo .dat con residual inicial por campo)
+    // ------------------------------------------------------------------
+    solverInfo
+    {
+        type            solverInfo;
+        libs            (utilityFunctionObjects);
+        fields          (U p);
+        writeResidualFields no;
+        writeControl    timeStep;
+        writeInterval   1;
+    }
+
+    // ------------------------------------------------------------------
+    // 4. Sondas en la estela (frecuencia de desprendimiento)
+    // ------------------------------------------------------------------
+    sondas
+    {
+        type            probes;
+        libs            (sampling);
+        writeControl    timeStep;
+        writeInterval   1;
+        fields          (U p);
+        probeLocations  ( (0.20 0 0.02) (0.40 0 0.02) (0.60 0 0.02) );
     }
 }
-
 
 // ************************************************************************* //
